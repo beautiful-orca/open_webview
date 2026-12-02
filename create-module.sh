@@ -21,5 +21,6 @@ fi
 echo -e "creating module zip..."
 7z a -tzip -r $MODULE_NAME * -xr!.git* -xr!img -xr!common/tools/tools \
     -xr!overlays/src -xr!overlays/keys -xr!overlays/build.sh \
+    -xr!overlays/toolchain.env \
     -x!*.md -x!create-module.* >& /dev/null
 echo "done!"
