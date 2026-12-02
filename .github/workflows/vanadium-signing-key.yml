@@ -84,6 +84,17 @@ jobs:
           for v in ${variants}; do dirs="${dirs} ${v#*:}"; done
           dirs="${dirs} arm64"
           echo "branch=${branch} dirs:${dirs}"
+          # Gate B's check, written before the loop: a here-document inside the
+          # loop body cannot be indented, because its terminator must sit at
+          # column 0 and this block scalar strips only the step's indentation.
+          cat >/tmp/check-idsig.py <<'PY'
+          import sys
+          der = open('/tmp/grapheneos-cert.der', 'rb').read()
+          idsig = open('/tmp/idsig', 'rb').read()
+          if der not in idsig:
+              sys.exit('idsig does not embed the pinned GrapheneOS certificate')
+          print('idsig embeds the pinned certificate (%d bytes)' % len(der))
+          PY
           for d in ${dirs}; do
             apk_enc=$(jq -rn --arg p "prebuilt/${d}/VanadiumWebView.apk" '$p | @uri')
             ids_enc=$(jq -rn --arg p "prebuilt/${d}/VanadiumWebView.apk.idsig" '$p | @uri')
@@ -94,13 +105,7 @@ jobs:
             curl -fsS "${base}/${ids_enc}/raw?ref=${branch}" -o /tmp/idsig
             curl -fsS "${base}/${apk_enc}/raw?ref=${branch}" -o /tmp/webview.apk
             # Gate B: the idsig (small) must embed the pinned certificate.
-            python3 - <<'PY'
-            import sys
-            der = open('/tmp/grapheneos-cert.der', 'rb').read()
-            idsig = open('/tmp/idsig', 'rb').read()
-            assert der in idsig, 'idsig does not embed the pinned GrapheneOS certificate'
-            print('idsig embeds the pinned certificate (%d bytes)' % len(der))
-            PY
+            python3 /tmp/check-idsig.py
             # Gate C: full cryptographic verify, v4 included, cert digest = pin.
             apksigner verify --v4-signature-file /tmp/idsig /tmp/webview.apk
             digest=$(apksigner verify --print-certs /tmp/webview.apk \
