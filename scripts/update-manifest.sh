@@ -42,6 +42,7 @@ jstr() {
 old_ver=$(jstr "$MANIFEST" version)
 old_cares=$(jstr "$MANIFEST" cares)
 old_built=$(jstr "$MANIFEST" built)
+old_src=$(jstr "$MANIFEST" source)
 # The sha256 block, verbatim: comparing it against the freshly computed block is
 # how "did the binaries actually change" is decided, before the file is written.
 old_shas=$(awk '
@@ -65,14 +66,20 @@ new_shas=$(
   done
 )
 
-# "built" is the date these binaries were built, not the date of the refresh:
-# stamping the run date would change the manifest on every monthly run and open a
-# PR with nothing but a timestamp in it. Keep the recorded date unless the
-# record it belongs to (version, c-ares, sha256s) actually moved.
+# Regenerate the source URL and build date only when the binaries actually moved.
+#
+# Both describe the binaries, not the run, and both churn otherwise: the fork
+# republishes daily under a date-stamped tag (v8.23.0-20261128-113606), so the
+# source URL differs on every run even when a rebuild produces identical bytes,
+# and stamping today's date as "built" made every run a diff by itself. A refresh
+# that finds nothing new must leave this file byte-identical, or the workflow
+# opens a PR containing one changed line - which is what it did before this.
 built=$old_built
+recorded_src=$old_src
 if [ "$new_ver" != "$old_ver" ] || [ "$new_cares" != "$old_cares" ] \
-   || [ "$new_shas" != "$old_shas" ]; then
+   || [ "$new_shas" != "$old_shas" ] || [ -z "$old_src" ] || [ -z "$old_built" ]; then
   built=$(date -u +%Y-%m-%d)
+  recorded_src=$curl_src
 fi
 
 {
@@ -80,7 +87,7 @@ fi
   printf '  "curl": {\n'
   printf '    "version": "%s",\n' "$new_ver"
   printf '    "cares": "%s",\n' "$new_cares"
-  printf '    "source": "%s",\n' "$curl_src"
+  printf '    "source": "%s",\n' "$recorded_src"
   printf '    "built": "%s",\n' "$built"
   printf '    "sha256": {\n'
   printf '%s\n' "$new_shas"
