@@ -83,10 +83,20 @@ jobs:
         run: |
           set -euo pipefail
           SDK=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
-          yes | "$SDK" --licenses > /dev/null || true
+          yes 2>/dev/null | "$SDK" --licenses > /dev/null || true
           "$SDK" --install "build-tools;${BT}" "platforms;android-${PL}" > /dev/null
-          echo "$ANDROID_HOME/build-tools/${BT}" >> "$GITHUB_PATH"
-          ANDROID_JAR="$ANDROID_HOME/platforms/android-${PL}/android.jar" \
+          # $GITHUB_PATH only takes effect in later steps, and the runner image has no
+          # build-tools on PATH at all, so put the just-installed one first here and
+          # fail loudly rather than silently gating with whatever aapt2 the image has.
+          BT_DIR="$ANDROID_HOME/build-tools/${BT}"
+          export PATH="$BT_DIR:$PATH"
+          for tool in aapt2 apksigner; do
+            [ "$(command -v "$tool" || true)" = "$BT_DIR/$tool" ] || {
+              echo "::error::$tool missing from $BT_DIR (PATH resolves '$(command -v "$tool" || echo none)'); is build-tools;${BT} installed under \$ANDROID_HOME='$ANDROID_HOME'?"
+              exit 1
+            }
+          done
+          AAPT2="$BT_DIR/aapt2" ANDROID_JAR="$ANDROID_HOME/platforms/android-${PL}/android.jar" \
             ./overlays/build.sh /tmp/check.apk
           apksigner verify --min-sdk-version 29 --print-certs /tmp/check.apk
           xmlhash() { unzip -p "$1" res/xml/config_webview_packages.xml | sha256sum | cut -d' ' -f1; }
