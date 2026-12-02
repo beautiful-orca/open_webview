@@ -4,6 +4,8 @@
 #
 # Usage: update-manifest.sh <curl-dir>
 #   Run after install-binaries.sh; the manifest records what is now installed.
+#   Rewriting it with unchanged binaries leaves the file byte-identical (see the
+#   "built" note below), so a refresh with no upstream movement commits nothing.
 #
 # Environment:
 #   CURL_RELEASE_TAG   tag of the fork release that was downloaded
@@ -39,6 +41,14 @@ jstr() {
 
 old_ver=$(jstr "$MANIFEST" version)
 old_cares=$(jstr "$MANIFEST" cares)
+old_built=$(jstr "$MANIFEST" built)
+# The sha256 block, verbatim: comparing it against the freshly computed block is
+# how "did the binaries actually change" is decided, before the file is written.
+old_shas=$(awk '
+  /^[[:space:]]*"sha256": \{/ { d=1; next }
+  d && /^[[:space:]]*\}/ { exit }
+  d
+' "$MANIFEST")
 
 new_ver=$(strings -a "$TOOLS/arm64/curl" \
   | grep -o 'libcurl/[0-9][0-9.]*' | head -n 1 \
@@ -46,7 +56,24 @@ new_ver=$(strings -a "$TOOLS/arm64/curl" \
 new_cares=${CARES_VERSION:-$old_cares}
 curl_tag=${CURL_RELEASE_TAG:-v$new_ver}
 curl_src="https://github.com/beautiful-orca/curl-android/releases/tag/$curl_tag"
-built=$(date -u +%Y-%m-%d)
+new_shas=$(
+  i=0
+  for a in $ARCHS; do
+    i=$((i+1))
+    if [ "$i" -lt 4 ]; then comma=,; else comma=; fi
+    printf '      "%s": "%s"%s\n' "$a" "$(sha "$TOOLS/$a/curl")" "$comma"
+  done
+)
+
+# "built" is the date these binaries were built, not the date of the refresh:
+# stamping the run date would change the manifest on every monthly run and open a
+# PR with nothing but a timestamp in it. Keep the recorded date unless the
+# record it belongs to (version, c-ares, sha256s) actually moved.
+built=$old_built
+if [ "$new_ver" != "$old_ver" ] || [ "$new_cares" != "$old_cares" ] \
+   || [ "$new_shas" != "$old_shas" ]; then
+  built=$(date -u +%Y-%m-%d)
+fi
 
 {
   printf '{\n'
@@ -56,12 +83,7 @@ built=$(date -u +%Y-%m-%d)
   printf '    "source": "%s",\n' "$curl_src"
   printf '    "built": "%s",\n' "$built"
   printf '    "sha256": {\n'
-  i=0
-  for a in $ARCHS; do
-    i=$((i+1))
-    if [ "$i" -lt 4 ]; then comma=,; else comma=; fi
-    printf '      "%s": "%s"%s\n' "$a" "$(sha "$TOOLS/$a/curl")" "$comma"
-  done
+  printf '%s\n' "$new_shas"
   printf '    }\n'
   printf '  }\n'
   printf '}\n'
