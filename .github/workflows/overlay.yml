@@ -18,16 +18,23 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Read the pinned SDK packages
+        run: |
+          set -a; . overlays/toolchain.env; set +a
+          echo "BUILD_TOOLS=$BUILD_TOOLS" >> "$GITHUB_ENV"
+          echo "ANDROID_PLATFORM=$ANDROID_PLATFORM" >> "$GITHUB_ENV"
+          echo "pinned: build-tools;$BUILD_TOOLS platforms;android-$ANDROID_PLATFORM"
+
       - name: Install the pinned build-tools and platform
         run: |
           SDK=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
-          yes | "$SDK" --licenses > /dev/null || true
-          "$SDK" --install "build-tools;36.0.0" "platforms;android-35" > /dev/null
-          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          yes 2>/dev/null | "$SDK" --licenses > /dev/null || true
+          "$SDK" --install "build-tools;$BUILD_TOOLS" "platforms;android-$ANDROID_PLATFORM" > /dev/null
+          echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
 
       - name: Build to a temp path
         run: |
-          ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar" \
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-$ANDROID_PLATFORM/android.jar" \
             ./overlays/build.sh /tmp/rebuilt.apk
 
       - name: Verify

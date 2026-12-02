@@ -14,8 +14,18 @@ SRC="$HERE/src"
 KEYS="$HERE/keys"
 OUT="${1:-$HERE/WebviewOverlay.apk}"
 
+# Pinned build-tools/platform. Putting the pinned directory first keeps aapt2 and
+# apksigner on one version, so a stray copy elsewhere on PATH cannot change the
+# compiled output.
+# shellcheck source=toolchain.env
+. "$HERE/toolchain.env"
+if [ -n "${ANDROID_HOME:-}" ]; then
+    PATH="$ANDROID_HOME/build-tools/$BUILD_TOOLS:$PATH"
+    export PATH
+fi
+
 AAPT2="${AAPT2:-aapt2}"
-ANDROID_JAR="${ANDROID_JAR:-${ANDROID_HOME:-$HOME/Android/Sdk}/platforms/android-35/android.jar}"
+ANDROID_JAR="${ANDROID_JAR:-${ANDROID_HOME:-$HOME/Android/Sdk}/platforms/android-${ANDROID_PLATFORM}/android.jar}"
 
 command -v "$AAPT2" >/dev/null 2>&1 || [ -x "$AAPT2" ] || {
     echo "error: aapt2 not found; set AAPT2=/path/to/aapt2" >&2; exit 1; }

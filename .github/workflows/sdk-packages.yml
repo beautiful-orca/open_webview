@@ -1,8 +1,13 @@
-# Weekly watch on the Android SDK package pins in .github/workflows/overlay.yml
-# (build-tools;X.Y.Z, platforms;android-N) and the matching android.jar default in
-# overlays/build.sh. Dependabot has no datasource for sdkmanager packages, so this
-# does the job itself: poll Google's repository XML, and open a PR when the newest
-# stable build-tools or platform moved.
+# Weekly watch on the Android SDK package pins in overlays/toolchain.env
+# (build-tools;X.Y.Z, platforms;android-N). Dependabot has no datasource for
+# sdkmanager packages, so this does the job itself: poll Google's repository XML,
+# and open a PR when the newest stable build-tools or platform moved.
+#
+# The pins live in a plain file rather than inside overlay.yml because a pull
+# request opened with GITHUB_TOKEN cannot create or update .github/workflows/**
+# — that needs the `workflows` permission, which GITHUB_TOKEN never has — so a
+# workflow-side pin could never be bumped by this job. Keeping the bump to
+# overlays/toolchain.env makes it land like the binaries update does.
 #
 # Only stable releases are considered: the strict path regexes exclude -rcN
 # build-tools and canary/UpsideDownCake platforms.
@@ -53,8 +58,8 @@ jobs:
             | sed 's/path="build-tools;//;s/"//' | sort -Vu | tail -1)
           pl=$(grep -o 'path="platforms;android-[0-9]*"' /tmp/repos.xml \
             | sed 's/path="platforms;android-//;s/"//' | sort -Vu | tail -1)
-          cur_bt=$(sed -n 's/.*build-tools;\([0-9.]*\).*/\1/p' .github/workflows/overlay.yml | head -1)
-          cur_pl=$(sed -n 's/.*platforms;android-\([0-9]*\).*/\1/p' .github/workflows/overlay.yml | head -1)
+          cur_bt=$(sed -n 's/^BUILD_TOOLS=//p' overlays/toolchain.env)
+          cur_pl=$(sed -n 's/^ANDROID_PLATFORM=//p' overlays/toolchain.env)
           [ -n "$bt" ] && [ -n "$pl" ] && [ -n "$cur_bt" ] && [ -n "$cur_pl" ] || {
             echo "::error::could not parse pins (bt='$bt' pl='$pl' cur_bt='$cur_bt' cur_pl='$cur_pl')"; exit 1; }
           echo "current: build-tools;$cur_bt platforms;android-$cur_pl"
@@ -116,17 +121,14 @@ jobs:
         env:
           BT: ${{ steps.detect.outputs.bt }}
           PL: ${{ steps.detect.outputs.pl }}
-          CUR_BT: ${{ steps.detect.outputs.cur_bt }}
-          CUR_PL: ${{ steps.detect.outputs.cur_pl }}
         run: |
           set -euo pipefail
+          # Only a non-workflow file may change here: pushing a workflow file needs
+          # the `workflows` permission, which GITHUB_TOKEN does not have.
           sed -i \
-            -e "s|build-tools;${CUR_BT}|build-tools;${BT}|g" \
-            -e "s|build-tools/${CUR_BT}|build-tools/${BT}|g" \
-            -e "s|platforms;android-${CUR_PL}|platforms;android-${PL}|g" \
-            -e "s|platforms/android-${CUR_PL}/|platforms/android-${PL}/|g" \
-            .github/workflows/overlay.yml
-          sed -i -e "s|platforms/android-${CUR_PL}/|platforms/android-${PL}/|g" overlays/build.sh
+            -e "s|^BUILD_TOOLS=.*|BUILD_TOOLS=${BT}|" \
+            -e "s|^ANDROID_PLATFORM=.*|ANDROID_PLATFORM=${PL}|" \
+            overlays/toolchain.env
           git diff --stat
 
       - name: Open pull request
