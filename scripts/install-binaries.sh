@@ -9,7 +9,9 @@
 # riscv64 has no directory here and is skipped. The raw tools/ tree is a gitignored
 # local artifact; this script also repacks it into common/tools/tools.tar.xz, which
 # is the committed form (repo-size hygiene, PROJECT-NOTES §4.3f) and what
-# create-module.sh ships in the module zip.
+# create-module.sh ships in the module zip. Because the tree is gitignored it is
+# absent from a fresh clone and from CI, so the arch directories are created here
+# rather than assumed to exist.
 
 set -eu
 
@@ -25,6 +27,7 @@ for abi in arm64-v8a armeabi-v7a x86 x86_64; do
     x86)         arch=x86 ;;
     x86_64)      arch=x86_64 ;;
   esac
+  mkdir -p "$TOOLS/$arch"
   install -m 0755 "$CURL_DIR/curl-$abi" "$TOOLS/$arch/curl"
   archs="$archs $arch"
   echo "installed $arch/curl"
