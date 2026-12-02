@@ -2,7 +2,7 @@
   "curl": {
     "version": "8.23.0",
     "cares": "v1.34.9",
-    "source": "https://github.com/beautiful-orca/curl-android/releases/tag/v8.23.0",
+    "source": "https://github.com/beautiful-orca/curl-android/releases/tag/v8.23.0-20261128-113606",
     "built": "2026-11-26",
     "sha256": {
       "arm": "0f1b1fd47dbaa7f9629eeddf2430b91d27a646336c05ad0d3cd1820335211bc8",
