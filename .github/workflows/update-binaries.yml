@@ -1,4 +1,4 @@
-# Monthly refresh of the bundled curl binary. Pipeline: common/tools/README.md, scoped to
+# Weekly refresh of the bundled curl binary. Pipeline: common/tools/README.md, scoped to
 # curl only: PROJECT-NOTES §13.6 (decided 2026-11-22) moves aapt2 to the SDK's
 # build-tools on the build machine and §12.9 deletes the bundled aapt2 and
 # zipsigner copies, so there is nothing else here to keep current.
@@ -6,17 +6,25 @@
 # Downloads the latest release assets from beautiful-orca/curl-android (curl
 # built there with c-ares), verifies them (scripts/verify-binaries.sh), installs
 # them over common/tools/tools/, rewrites common/tools/VERSIONS.json, and opens
-# a PR when anything changed. A month with no upstream movement produces no PR.
+# a PR when anything changed. A week with no upstream movement produces no PR:
+# the archive and the manifest are reproducible (scripts/install-binaries.sh,
+# scripts/update-manifest.sh), so nothing is committed unless a binary moved.
 #
-# The fork publishes daily (its own workflow); this job looks monthly. If the
-# fork's newest release is less than an hour old it may still be the previous
-# one here — nothing breaks, the new binary arrives on the next run.
+# The fork publishes daily (its own workflow); this job looks weekly, matching
+# the other watchers here. What the week buys is latency on a real fix — a
+# c-ares CVE, say, since --dns-servers resolves through it — bounded at 7 days
+# instead of 31. What it costs is history: a genuine bump commits a ~4 MB
+# archive, so weekly is the shortest interval worth running; anything shorter
+# mostly commits rebuilds of an unchanged curl.
+#
+# If the fork's newest release is less than an hour old it may still be the
+# previous one here — nothing breaks, the new binary arrives on the next run.
 
 name: Update bundled binaries
 
 on:
   schedule:
-    - cron: '0 4 1 * *'   # 04:00 UTC on the 1st of every month
+    - cron: '0 4 * * 1'   # 04:00 UTC every Monday, ahead of the other watchers
   workflow_dispatch:
 
 permissions:

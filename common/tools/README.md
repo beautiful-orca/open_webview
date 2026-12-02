@@ -9,7 +9,7 @@ enabled, so that `--dns-servers` works. What is pulled and how it is built is re
 below.
 
 The fork's own workflow publishes per-ABI release assets (`curl-<abi>` + `SHA256SUMS`);
-`.github/workflows/update-binaries.yml` in this repo pulls the latest release monthly,
+`.github/workflows/update-binaries.yml` in this repo pulls the latest release weekly,
 verifies it and opens a PR. The machine-readable record of what is installed is
 [`VERSIONS.json`](VERSIONS.json), rewritten by that workflow in the same PR as the
 binaries. The raw `tools/<arch>/curl` tree is gitignored — binaries are committed only
@@ -19,7 +19,7 @@ regenerates and `create-module.sh` ships in the module zip (PROJECT-NOTES §4.3f
 ### The refresh pipeline
 
 `build-curl.yml` in the fork (daily + `workflow_dispatch`) publishes the `curl-<abi>`
-assets and `SHA256SUMS`. `update-binaries.yml` in this repo (monthly + `workflow_dispatch`)
+assets and `SHA256SUMS`. `update-binaries.yml` in this repo (weekly + `workflow_dispatch`)
 downloads them, gates on `scripts/verify-binaries.sh`, installs with
 `scripts/install-binaries.sh`, rewrites [`VERSIONS.json`](VERSIONS.json) with
 `scripts/update-manifest.sh`, and opens a PR. Caveats: cron is UTC and best-effort and a
