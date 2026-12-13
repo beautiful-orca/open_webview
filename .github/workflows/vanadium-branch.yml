@@ -1,15 +1,29 @@
-# Weekly watch on GrapheneOS' platform_external_vanadium default branch (PROJECT-NOTES §16).
+# Weekly watch on GrapheneOS' platform_external_vanadium release branches (PROJECT-NOTES §16).
 #
 # The module pins only a branch, not a version: ANDROID_VANADIUM_VERSION in providers.sh
 # is re-read on every install, so a new APK version on the same branch needs no commit —
-# only a default-branch change does. This job polls the GitLab API once a week, and opens
-# a PR that rewrites the one line when it moved.
+# only a branch change does. This job polls the GitLab API once a week, and opens a PR
+# that rewrites the one line when the pin should move.
 #
-# Two hard gates before any PR: Gate A rejects a branch name that is not N or N-qprN (a
-# human should look when GrapheneOS reorganises), Gate B HEAD-requests every prebuilt
-# directory the vanadium registry row can select (plus 'arm64', which vanadium_abi()
-# picks on devices without 32-bit support) on the target branch — a missing file means
-# the module would 404 on install, and no PR is opened.
+# It picks the highest branch by (Android major, QPR) among names matching N / N-qprN; it
+# does not read default_branch. GrapheneOS branches for a QPR before it goes stable, and
+# the QPR branch takes the newer prebuilts while default_branch stays on the plain release
+# branch: on 2026-12-13 `17-qpr2` carried version 159.0.8154.58.0 while default was still
+# `17`, whose newest prebuilt was 158.0.8127.92.0. A default-branch watch cannot see a QPR
+# branch at all — the run that day printed current=17 latest=17 and opened no PR.
+#
+# Ranking by name, and not by which branch published last, is deliberate: a name order is
+# monotonic, so the pin cannot flap between two branches that both publish weekly. The
+# cost is that a freshly cut QPR branch is followed as soon as it exists, even while its
+# prebuilt is still the parent's — harmless, since the hash is re-read on every install
+# and Gate B still refuses a branch that cannot serve the module.
+#
+# Two hard gates before any PR: Gate A only considers a branch name that is N or N-qprN
+# and fails the run when none matches (a human should look when GrapheneOS reorganises),
+# Gate B HEAD-requests every prebuilt directory the vanadium registry row can select
+# (plus 'arm64', which vanadium_abi() picks on devices without 32-bit support) on the
+# target branch — a missing file means the module would 404 on install, and no PR is
+# opened.
 #
 # Caveats, same as the binaries pipeline: cron is UTC and best-effort, a scheduled
 # workflow runs only from the default branch, and public repos disable scheduled
@@ -54,9 +68,39 @@ jobs:
           if [ -n "${OVERRIDE}" ]; then
             latest="${OVERRIDE}"
           else
-            latest=$(curl -fsS "https://gitlab.com/api/v4/projects/${PROJECT}" | jq -r .default_branch)
+            # Gate A, as a filter: a branch that is not N / N-qprN is reported and
+            # skipped rather than fatal, so a temporary or leftover branch upstream
+            # cannot wedge the watcher. A run that finds no candidate at all is fatal.
+            latest=""
+            best=""
+            for b in $(curl -fsS \
+                "https://gitlab.com/api/v4/projects/${PROJECT}/repository/branches?per_page=100" \
+                | jq -r '.[].name'); do
+              if ! printf '%s' "${b}" | grep -Eq '^[0-9]+(-qpr[0-9]+)?$'; then
+                echo "ignoring ${b}: not N or N-qprN"
+                continue
+              fi
+              major="${b%%-*}"
+              case "${b}" in
+                *-qpr*) qpr="${b##*-qpr}" ;;
+                *)      qpr=0 ;;
+              esac
+              # 17 -> 17000, 17-qpr2 -> 17002, 18 -> 18000: the major dominates, so a
+              # new Android release outranks any QPR of the previous one.
+              rank=$(( major * 1000 + qpr ))
+              echo "candidate ${b} rank ${rank}"
+              if [ -z "${best}" ] || [ "${rank}" -gt "${best}" ]; then
+                best="${rank}"
+                latest="${b}"
+              fi
+            done
+            if [ -z "${latest}" ]; then
+              echo "::error::no N or N-qprN branch on project ${PROJECT}"; exit 1
+            fi
+            echo "newest release branch: ${latest}"
           fi
           echo "current=${current} latest=${latest}"
+          # The override is the one input that skipped the filter above.
           if ! printf '%s' "${latest}" | grep -Eq '^[0-9]+(-qpr[0-9]+)?$'; then
             echo "::error::unexpected branch name '${latest}'"; exit 1
           fi
@@ -114,8 +158,8 @@ jobs:
           commit-message: 'Vanadium branch changed to ${{ steps.detect.outputs.latest }}'
           labels: upstream
           body: |
-            GrapheneOS moved `platform_external_vanadium` to branch
-            `${{ steps.detect.outputs.latest }}` (was `${{ steps.detect.outputs.current }}`).
+            The newest `platform_external_vanadium` release branch is
+            `${{ steps.detect.outputs.latest }}` (the pin is `${{ steps.detect.outputs.current }}`).
 
             `providers.sh` now points at the new branch. Gate B passed: every prebuilt
             directory the vanadium registry row selects resolves on

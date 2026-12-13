@@ -6,13 +6,15 @@
 # Nothing here may read installer-only variables ($MODPATH, $LOG) or depend
 # on $ARCH/$API at source time; available_providers() reads those when called.
 
-# To get the latest Vanadium prebuilts, change ANDROID_VANADIUM_VERSION to the
-# current default branch of https://gitlab.com/grapheneos/platform_external_vanadium
-# (the branch shown at the top of that page, e.g. .../-/tree/<branch>/prebuilt).
+# To get the latest Vanadium prebuilts, change ANDROID_VANADIUM_VERSION to the highest
+# release branch of https://gitlab.com/grapheneos/platform_external_vanadium: among
+# branches named N or N-qprN, the highest Android major wins, then the highest QPR — so
+# 18 outranks 17-qpr2, which outranks 17. Not the branch GitLab marks default: that one
+# stays on the plain release branch while a QPR branch already carries newer prebuilts.
 # The module tracks a branch, not a tag: GrapheneOS replaces the prebuilt on it
 # roughly weekly, so the hash is re-read on every install and update.
-# .github/workflows/vanadium-branch.yml opens a PR when the default branch moves,
-# so this comment stays valid across bumps.
+# .github/workflows/vanadium-branch.yml opens a PR when a higher branch appears, so
+# this comment stays valid across bumps.
 ANDROID_VANADIUM_VERSION=17
 GITLAB_VANADIUM=40905333
 

@@ -100,8 +100,8 @@ verifies the compiled result and opens a PR.
 
 - `update-binaries.yml` — weekly: pulls the newest release of the curl binary of [beautiful-orca curl-android fork](https://github.com/beautiful-orca/curl-android), verifies
   the sha256 pins and opens a PR; what ships is recorded in `common/tools/VERSIONS.json`
-- `vanadium-branch.yml` — weekly: opens a PR when Vanadium's default branch moves
-  (`ANDROID_VANADIUM_VERSION` in `providers.sh`)
+- `vanadium-branch.yml` — weekly: opens a PR when a higher Vanadium release branch
+  appears (`ANDROID_VANADIUM_VERSION` in `providers.sh`)
 - `vanadium-signing-key.yml` — weekly: verifies every Vanadium prebuilt against its
   `.idsig` with `apksigner` and fails loudly if the signing key or the pinned
   `GRAPHENEOS_CERT_SHA256` drifts
