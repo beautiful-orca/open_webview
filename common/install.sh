@@ -61,7 +61,6 @@ vanadium() {
 	# silent after the selection. VW_SHA stays empty until
 	# download_install_webview() waits for it and still fails closed there.
 	VW_APK_URL=$(provider_url vanadium "$prebuilt")
-	VW_TRICHROME_APK_URL=""
 	VW_SHA=""
 	VW_SHA_FILE="$TMPDIR/open_webview.sha"
 	rm -f "$VW_SHA_FILE"
@@ -94,7 +93,6 @@ cromite() {
 		clean_up 1
 	}
 	VW_APK_URL=$(provider_url cromite "$asset_name")
-	VW_TRICHROME_APK_URL=""
 	VW_SHA=$(provider_sha cromite "$asset_name")
 	if [[ -z "$VW_SHA" ]]; then
 		echo "[$(date "+%H:%M:%S")] No sha256 digest for $asset_name in the latest Cromite release" >>$LOG
@@ -125,7 +123,6 @@ thorium() {
 		clean_up 1
 	}
 	VW_APK_URL=$(provider_url thorium "$asset_name")
-	VW_TRICHROME_APK_URL=""
 	VW_SHA=$(provider_sha thorium "$asset_name")
 	if [[ -z "$VW_SHA" ]]; then
 		echo "[$(date "+%H:%M:%S")] No sha256 digest for $asset_name in the latest Thorium release" >>$LOG
@@ -159,7 +156,6 @@ print_install_summary() {
 	say "Architecture: $ARCH, API $API"
 	say "Package:      $VW_PACKAGE"
 	say "Download:     $VW_APK_URL"
-	[[ -n "$VW_TRICHROME_APK_URL" ]] && say "Library:      $VW_TRICHROME_APK_URL"
 	say "Saved to:     $dest/webview.apk"
 	say "Installs to:  $VW_SYSTEM_PATH/webview.apk"
 	if [[ -n "$OVERLAY_APK_FILE" ]]; then
@@ -306,9 +302,6 @@ install_webview() {
 	ui_print "  Installing webview..."
 	mktouch "$MODPATH"/$VW_SYSTEM_PATH/.replace
 	copy_webview_file
-	if [[ -f "$DL_DIR"/trichrome.apk ]]; then
-		su -c pm install --install-location 1 "$DL_DIR"/trichrome.apk >&2
-	fi
 }
 download_install_webview() {
 	# Fail in the first second if /data cannot hold the APK plus headroom.
@@ -324,10 +317,6 @@ download_install_webview() {
 	fi
 
 	download_file webview.apk $VW_APK_URL
-
-	if [[ ! -z "$VW_TRICHROME_APK_URL" ]]; then
-		download_file trichrome.apk $VW_TRICHROME_APK_URL
-	fi
 
 	# The checksum fetch started in the provider function overlaps the download;
 	# collect it now. Still fail closed: an unverified WebView is never installed.

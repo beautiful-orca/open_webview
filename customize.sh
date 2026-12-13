@@ -96,17 +96,11 @@ migrate_previous_install() {
   # Drop the compiled idmap of the old overlay; if the glob matches nothing,
   # nothing is lost.
   rm -f /data/resource-cache/*WebviewOverlay.apk@idmap
-  # The new Vanadium does not need the Trichrome library APKs.
-  pm uninstall app.vanadium.trichromelibrary >/dev/null 2>&1
-  pm uninstall com.google.android.trichromelibrary >/dev/null 2>&1
   # A stale backup of packages.xml & co must never be restorable.
   rm -rf "$old_dir/backup"
 }
 
 . $TMPDIR/functions.sh
-
-OVERLAY_IMAGE_EXTRA=0     # number of kb need to be added to overlay.img
-OVERLAY_IMAGE_SHRINK=true # shrink overlay.img or not?
 
 if [ -f "/data/adb/modules/magisk_overlayfs/util_functions.sh" ] && \
     /data/adb/modules/magisk_overlayfs/overlayfs_system --test; then
