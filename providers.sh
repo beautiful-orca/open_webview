@@ -15,7 +15,7 @@
 # roughly weekly, so the hash is re-read on every install and update.
 # .github/workflows/vanadium-branch.yml opens a PR when a higher branch appears, so
 # this comment stays valid across bumps.
-ANDROID_VANADIUM_VERSION=17
+ANDROID_VANADIUM_VERSION=17-qpr2
 GITLAB_VANADIUM=40905333
 
 # SHA-256 of the DER encoding of GrapheneOS's signing certificate — the same
