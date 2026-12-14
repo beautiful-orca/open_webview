@@ -289,6 +289,17 @@ replace_old_webview() {
 		;;
 	esac
 	[[ -z "$code_path" ]] && return
+	# The platform can resolve the directory this module provides — a previous
+	# version of the module is still mounted, or the package was installed from
+	# here before. Reporting that as "the stock copy" is misleading: a log line
+	# reading "Webview replaced: /system/app/VanadiumWebview" looks like a ROM
+	# copy was blanked when in fact nothing was, and a competing copy elsewhere
+	# in the image would have gone unnoticed. install_webview() writes the
+	# .replace for this directory anyway, so there is nothing to do here.
+	if [ "$code_path" = "/$VW_SYSTEM_PATH" ]; then
+		echo "[$(date "+%H:%M:%S")] $VW_PACKAGE resolves to this module's own copy at $code_path; no stock copy to blank" >>$LOG
+		return
+	fi
 	echo "[$(date "+%H:%M:%S")] Webview replaced: $code_path" >>$LOG
 	ui_print "  Replacing stock $VW_PACKAGE at $code_path"
 	mktouch "$MODPATH"$code_path/.replace
@@ -303,16 +314,66 @@ install_webview() {
 	mktouch "$MODPATH"/$VW_SYSTEM_PATH/.replace
 	copy_webview_file
 }
+# The staged system copy only becomes the running WebView once the module is
+# mounted at the next boot, and nothing used to check that it did. A device was
+# left with the module's 159 build sitting in system/app/VanadiumWebview while
+# the framework kept reporting 158.0.8127.92.0 — no other copy of the package
+# existed, and the action button's pm install was the only thing that changed
+# it, because a /data/app update outranks any system copy. So install the same
+# APK here instead of trusting the mount: the version just downloaded is the
+# one the device runs, and the system copy stays behind it as the fallback.
+# uninstall.sh removes this update again, so the module remains reversible.
+install_webview_package() {
+	local out
+	ui_print "  Installing the WebView package..."
+	out=$(pm install -r --install-location 1 "$DL_DIR/webview.apk" 2>&1)
+	echo "$out" >>$LOG
+	case $out in
+	*Success*) ;;
+	*)
+		# Never silent: a failure here means the device keeps the previous
+		# WebView until the module's system copy wins at boot, which is exactly
+		# the state that used to look like success.
+		echo "$out" | while IFS= read -r line; do
+			[ -n "$line" ] && ui_print "    $line"
+		done
+		ui_print "  Package install failed; the system copy has to win at boot."
+		echo "[$(date "+%H:%M:%S")] pm install did not report Success; relying on the mounted copy" >>$LOG
+		;;
+	esac
+}
+# Report what the platform will actually load, and shout when it is not the APK
+# this install verified. The stage that failed on the device above left no trace
+# in any log, so this is also the diagnostic: codePath, live hash, expected hash.
+verify_live_webview() {
+	local live live_sha version
+	live=$(pm path "$VW_PACKAGE" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
+	version=$(dumpsys package "$VW_PACKAGE" 2>/dev/null |
+		sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -n 1)
+	echo "[$(date "+%H:%M:%S")] Live codePath: ${live:-<none>}" >>$LOG
+	echo "[$(date "+%H:%M:%S")] Live version:  ${version:-<unknown>}" >>$LOG
+	[ -n "$live" ] || return 0
+	live_sha=$(sha256_of "$live" 2>/dev/null | cut -d' ' -f1)
+	echo "[$(date "+%H:%M:%S")] Live sha256:   ${live_sha:-<unreadable>}" >>$LOG
+	echo "[$(date "+%H:%M:%S")] Expected:      ${VW_SHA:-<none>}" >>$LOG
+	if [ -n "$VW_SHA" ] && [ -n "$live_sha" ] && [ "$live_sha" != "$VW_SHA" ]; then
+		ui_print "  ! The running WebView is not the APK this install verified."
+		ui_print "    running: ${version:-unknown} (${live})"
+		ui_print "    expected: ${VW_SHA}"
+	fi
+}
 download_install_webview() {
-	# Fail in the first second if /data cannot hold the APK plus headroom.
+	# Fail in the first second if /data cannot hold the APK plus headroom. The
+	# download and the /data/app copy installed from it coexist, so this is the
+	# same ~700 MB action.sh asks for.
 	mkdir -p "$DL_DIR"
 	mkdir -p "$MODPATH" 2>/dev/null
 	chmod 0755 "$DL_DIR"
 	local avail
 	avail=$(df -k /data | awk 'NR==2 {print $4}')
-	if [[ "${avail:-0}" -lt 400000 ]]; then
-		echo "[$(date "+%H:%M:%S")] Not enough free space on /data: ${avail:-unknown} KB available, need ~400 MB" >>$LOG
-		ui_print "  Not enough free space on /data: need ~400 MB."
+	if [[ "${avail:-0}" -lt 700000 ]]; then
+		echo "[$(date "+%H:%M:%S")] Not enough free space on /data: ${avail:-unknown} KB available, need ~700 MB" >>$LOG
+		ui_print "  Not enough free space on /data: need ~700 MB."
 		clean_up 1
 	fi
 
@@ -370,6 +431,8 @@ download_install_webview() {
 	fi
 	replace_old_webview
 	install_webview
+	install_webview_package
+	verify_live_webview
 }
 create_overlay() {
 	echo "[$(date "+%H:%M:%S")] Create overlay" >>$LOG

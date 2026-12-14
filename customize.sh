@@ -133,11 +133,13 @@ if [[ -n "${VW_VERSION:-}" ]]; then
   ui_print "  Version:  $VW_VERSION"
 fi
 ui_print ""
-ui_print "  - Restart the device: the new WebView only takes"
-ui_print "    effect after a reboot."
+ui_print "  - The new WebView is installed and active now;"
+ui_print "    no reboot is needed for it to take effect."
+ui_print "  - A reboot completes the module's system-level"
+ui_print "    copy, which stays behind if the update is removed."
 ui_print "  - The WebView implementation can be chosen in the"
 ui_print "    Developer options of Android."
 ui_print "  - The WebView can be updated later with this"
 ui_print "    module's action button in the Magisk app."
 ui_print ""
-echo "[$(date "+%H:%M:%S")] Success: ${VW_PROVIDER:-?} (${VW_VARIANT:-?}) installed as ${VW_PACKAGE:-?}; reboot required" >>$LOG 2>/dev/null
+echo "[$(date "+%H:%M:%S")] Success: ${VW_PROVIDER:-?} (${VW_VARIANT:-?}) installed as ${VW_PACKAGE:-?}; installed and active" >>$LOG 2>/dev/null

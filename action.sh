@@ -80,7 +80,7 @@ say "Provider:  $VW_PROVIDER ($VW_VARIANT)"
 INSTALLED_VERSION=$(dumpsys package "$VW_PACKAGE" 2>/dev/null |
 	sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -n1)
 [ -n "$INSTALLED_VERSION" ] && [ -z "$VW_VERSION" ] && state_set VW_VERSION "$INSTALLED_VERSION"
-say "Installed: ${INSTALLED_VERSION:-${VW_VERSION:-unknown}} $(short "$VW_SHA_INSTALLED")"
+say "Installed: ${INSTALLED_VERSION:-${VW_VERSION:-unknown}}"
 
 # Resolve the upstream release in this shell first, so cromite_latest's cache
 # serves both provider_sha and provider_url below (one API call, not two).
@@ -100,9 +100,37 @@ UP_SHA=$(provider_sha "$VW_PROVIDER" "$VW_VARIANT")
 [ -n "$UP_SHA" ] || die "Could not read the upstream hash. Nothing downloaded."
 say "Upstream:  $(short "$UP_SHA")"
 
-# The sha256 is the comparison key, not the version name: the upstream ref is
-# a branch, and the prebuilt is replaced on it without the ref moving.
-[ "$UP_SHA" = "$VW_SHA_INSTALLED" ] && { say "Already up to date: installed ${INSTALLED_VERSION:-${VW_VERSION:-unknown}} matches upstream. Nothing downloaded."; exit 0; }
+# The comparison key is the sha256 of the APK the platform is actually running,
+# not $VW_SHA_INSTALLED: that records what this module last downloaded, and the
+# module's /system copy can lose to a /data/app update or to a second copy of
+# the package in the image. A device was left in exactly that state — 159 in
+# /data/adb/modules, the framework still reporting 158 — and the state-based
+# check below printed "already up to date" on every tap, so the button could
+# never repair it; only a /data/app install (which outranks /system) did.
+# pm path is authoritative for what is running, so hash that.
+LIVE_APK=$(pm path "$VW_PACKAGE" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
+LIVE_SHA=""
+if [ -n "$LIVE_APK" ]; then
+	say "Installed APK: $LIVE_APK"
+	say "  Hashing it to compare with upstream (a few seconds)..."
+	LIVE_SHA=$(sha256_of "$LIVE_APK" 2>/dev/null | cut -d' ' -f1)
+fi
+if [ -n "$LIVE_SHA" ]; then
+	if [ "$LIVE_SHA" = "$UP_SHA" ]; then
+		say "Already up to date: the running APK matches upstream. Nothing downloaded."
+		exit 0
+	fi
+	say "Running copy is $(short "$LIVE_SHA"), upstream is $(short "$UP_SHA") — reinstalling."
+else
+	# No hash available (no sha256sum or busybox, or the package is not
+	# installed): fall back to the recorded hash so such a device does not
+	# re-download 280 MB on every tap.
+	if [ "$UP_SHA" = "$VW_SHA_INSTALLED" ]; then
+		say "Already up to date (recorded hash). Nothing downloaded."
+		exit 0
+	fi
+	say "Could not hash the running APK; reinstalling to be sure."
+fi
 
 FREE=$(df -k /data | awk 'NR==2 {print $4}')
 [ "${FREE:-0}" -ge 700000 ] ||

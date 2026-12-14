@@ -59,7 +59,8 @@ You can contribute pull requests or support the original author.
   tools (`aapt2`, `zipsigner`) are needed at install time anymore
 - The module's action button in the Magisk app updates the installed webview to the
   current upstream build of the same provider — no re-flash, no reboot. It compares the
-  upstream and installed sha256, reports "already up to date" when nothing moved, and
+  upstream sha256 with the APK the device is actually running (not the hash recorded at
+  install time), reports "already up to date" only when they match, and
   leaves the current WebView untouched on any failure (log: `action.log` in the module
   dir). To switch to a different provider, reinstall the module and pick it in the menu
 - No boot-time scripts: `post-fs-data.sh` is gone (the overlay is a static RRO, enabled
@@ -70,7 +71,9 @@ You can contribute pull requests or support the original author.
 
 The installer ends with a summary instead of a bare "Done":
 
-- **Restart the device** — the new WebView only takes effect after a reboot.
+- The new WebView is installed and active immediately, no reboot needed; the
+  reboot completes the module's system-level copy, which stays behind if the
+  package update is ever removed.
 - The WebView implementation can be chosen in the **Developer options** of Android.
 - The WebView can be **updated later with the module's action button** in the Magisk app.
 
