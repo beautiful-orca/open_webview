@@ -1,7 +1,7 @@
 id=open_webview
 name=Open Webview
-version=v2.6.4
-versionCode=264
+version=v2.6.5
+versionCode=265
 author=beautiful-orca
 description=Replaces your system WebView systemlessly. Pick Vanadium, Thorium, or Cromite on install, update via the action button.
 minMagisk=20400
