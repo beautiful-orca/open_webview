@@ -1,4 +1,13 @@
 
+# v2.6.5 (fork by beautiful-orca)
+
+- The installer now installs the APK it verified instead of trusting the Magisk mount to expose it: `install_webview_package()` runs `pm install -r --install-location 1` during the flash, so the WebView the device runs is the one it just downloaded, and the module's `system/` copy stays behind as the fallback that `uninstall.sh` removes; the `pm` output is printed and logged on failure instead of being swallowed, and the free-space floor moves from 400 MB to 700 MB because the download and the `/data/app` copy coexist [6c753e2](https://github.com/beautiful-orca/open_webview/commit/6c753e282eea408595ac0ce14ab3903c745df256)
+- New `verify_live_webview()` logs the live `codePath`, the live version, the live sha256 and the expected hash, and warns when they disagree — the trace that a device left stuck on `158.0.8127.92.0` with the verified 159 build staged in `system/app/VanadiumWebview` left nowhere [6c753e2](https://github.com/beautiful-orca/open_webview/commit/6c753e282eea408595ac0ce14ab3903c745df256)
+- The action button compares the upstream sha256 with the APK the device is actually running (`pm path`), not with `VW_SHA_INSTALLED`: that value is written from the download, so after a flash it already held the new hash and every tap printed "already up to date" while an older WebView was live, with no way to repair it; the recorded hash is now only a fallback for devices without `sha256sum`/busybox, and the version line prints the live APK path instead of it [6c753e2](https://github.com/beautiful-orca/open_webview/commit/6c753e282eea408595ac0ce14ab3903c745df256)
+- `replace_old_webview()` no longer calls the module's own directory a stock copy: it logs that the resolved path is ours and returns, instead of `Webview replaced: /system/app/VanadiumWebview`, which read as if a ROM copy had been blanked when nothing was [6c753e2](https://github.com/beautiful-orca/open_webview/commit/6c753e282eea408595ac0ce14ab3903c745df256)
+- The success message and the README now say the WebView is active immediately; the reboot only completes the module's system-level copy [6c753e2](https://github.com/beautiful-orca/open_webview/commit/6c753e282eea408595ac0ce14ab3903c745df256)
+- Release v2.6.5: version bumped in `module.prop` and `update.json` [29e75a6](https://github.com/beautiful-orca/open_webview/commit/29e75a6e6c12e9ca9cf516a5efb1fc6061e3e50d)
+
 # v2.6.4 (fork by beautiful-orca)
 
 - Fix `vanadium-signing-key.yml` dying at parse time: a here-document inside the `for` loop kept `PY` off column 0; the idsig check now runs from `/tmp/check-idsig.py` [ad8b6fd](https://github.com/beautiful-orca/open_webview/commit/ad8b6fd03d55651f3e072fd83b7922eb4776dd8d)
