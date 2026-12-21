@@ -2,13 +2,13 @@
   "curl": {
     "version": "8.24.0",
     "cares": "v1.34.9",
-    "source": "https://github.com/beautiful-orca/curl-android/releases/tag/v8.24.0-20261210-175716",
-    "built": "2026-12-14",
+    "source": "https://github.com/beautiful-orca/curl-android/releases/tag/v8.24.0-20261220-091354",
+    "built": "2026-12-21",
     "sha256": {
-      "arm": "f4fc5b7c2ba35901db68fb1b03f3a1bc9b0ab6bee7fbaef556bc693b6f56eb12",
-      "arm64": "027ebe0d14506269f108a23b9667c4725ed44693b9f95a2f1b85250df7e83d66",
-      "x86": "1b7b96f7e9dd835ac86c86c9f66671106d5614e89bacec408e9adb46d32946ad",
-      "x86_64": "461a2f4da565ae41558adbae094ce5ca63248707f16b214c84bafad0b3d18b83"
+      "arm": "0859fae5f12145d1e5562efe56acd34a98d560ba82be571181a9e91b7d095793",
+      "arm64": "df8f323c60f297268788f8a47b755695a0e445c9006e5d8c8cdee223309a2716",
+      "x86": "55a2ab8b953e03a2294d5dbffe63d7c1f589b11654ebf3f681736d81870e87d1",
+      "x86_64": "cca1a960dc65c3318cac6e0ace081d81d00d07b07ea3341cdf75020073fe6c72"
     }
   }
 }
